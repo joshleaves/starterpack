@@ -44,7 +44,9 @@ name = "starterpack"
 path = "src/main.rs"
 
 [dependencies]
+env_logger = { version = "0.11", default-features = false }
 indexmap = { version = "2.14.2", features = ["serde"] }
+log = "0.4"
 rustyline = "19"
 serde = { version = "1.0.229", features = ["derive"] }
 tempfile = "3"

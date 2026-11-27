@@ -9,6 +9,7 @@ starterpack update
 starterpack update @owner/pack
 starterpack list @owner
 starterpack list
+starterpack -vv update
 ```
 
 - Packs live in `github.com/<owner>/starterpacks`. `add` and `update` accept
@@ -27,6 +28,7 @@ starterpack list
   Each command is an argument list and requires approval.
 - `list` prints packs in the current project; `list owner` and `list @owner`
   print pack addresses and available descriptions from that owner's repository.
+- `-v` shows progress; `-vv` also shows Git commands; `-vvv` and above show file writes.
 
 Docs: `docs/v0-contract.md` (spec), `docs/authoring.md` (pack authoring).
-Fixtures: `fixtures/source/demo/*`. Tests: `bunx vitest run`. Lint: `bunx oxlint`.
+Tests: `cargo test`. Lint: `cargo clippy --all-targets --all-features -- -D warnings`.

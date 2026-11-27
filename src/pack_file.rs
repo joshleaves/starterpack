@@ -64,6 +64,11 @@ impl PackFile {
     let content = repository.read_blob(&self.source.oid)?;
     let content = definition.render_content(&self.source.path, content, variables);
     let path = root.join(&self.destination);
+    log::trace!(
+      "Writing {} ({} bytes)",
+      self.destination.display(),
+      content.len()
+    );
 
     if path.exists() {
       eprintln!("Overwriting {}", self.destination.display());

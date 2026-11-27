@@ -35,6 +35,7 @@ impl Repository {
   pub fn sync(&self) -> Result<(), StarterpackError> {
     let url = format!("git@github.com:{}/starterpacks.git", self.owner);
     if self.path.exists() {
+      log::info!("Fetching packs from @{}", self.owner);
       let mut command = Command::new("git");
       command
         .arg("-C")
@@ -53,6 +54,7 @@ impl Repository {
         .arg("FETCH_HEAD");
       Self::run_git("update-ref", &mut command)?;
     } else {
+      log::info!("Cloning packs from @{}", self.owner);
       let mut command = Command::new("git");
       command.arg("clone").arg("--bare").arg(url).arg(&self.path);
       Self::run_git("clone", &mut command)?;
@@ -62,6 +64,7 @@ impl Repository {
   }
 
   fn run_git(operation: &'static str, command: &mut Command) -> Result<Vec<u8>, StarterpackError> {
+    log::debug!("Running {command:?}");
     let output = match command.output() {
       Ok(output) => output,
       Err(source) => return Err(StarterpackError::GitStart(operation, source)),

@@ -33,9 +33,11 @@ impl Run for Add {
       return Err(StarterpackError::PackAlreadyAdded(pack_id.to_string()));
     }
 
+    log::info!("Adding {pack_id}");
     let repo = Repository::new(pack_id.owner())?;
     repo.sync()?;
     let pack = repo.get_pack(pack_id.name())?;
+    log::debug!("Source revision {}", pack.sha);
     let mut variables = Variables::from_definition(&pack.definition);
     variables.apply_args(&self.variables)?;
     variables.prompt_missing()?;
@@ -54,6 +56,7 @@ impl Run for Add {
     if let Err(error) = manifest.save(root) {
       return Err(StarterpackError::PackApply(written, Box::new(error)));
     }
+    log::info!("Wrote {written} files for {pack_id}");
 
     pack
       .definition

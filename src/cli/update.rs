@@ -49,6 +49,7 @@ impl Run for Update {
       let repo = Repository::new(pack_id.owner())?;
       repo.sync()?;
       let pack = repo.get_pack(pack_id.name())?;
+      log::debug!("Source revision {} (previous {})", pack.sha, stored.sha);
       let mut variables = Variables::from_manifest(&pack.definition, &stored);
       variables.prompt_missing()?;
 
@@ -61,6 +62,7 @@ impl Run for Update {
       if let Err(error) = manifest.save(root) {
         return Err(StarterpackError::PackApply(written, Box::new(error)));
       }
+      log::info!("Wrote {written} files for {pack_id}");
 
       pack
         .definition
