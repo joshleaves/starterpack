@@ -19,6 +19,42 @@ pub struct RepositoryFile {
   pub executable: bool,
 }
 
+fn parse_tree_entry(entry: &[u8]) -> Result<Option<(&str, &[u8])>, StarterpackError> {
+  if !entry.starts_with(b"100755 blob ") && !entry.starts_with(b"100644 blob ") {
+    return Ok(None);
+  }
+  let Some(separator) = entry.iter().position(|byte| *byte == b'\t') else {
+    return Err(StarterpackError::GitOutputInvalid("ls-tree"));
+  };
+  let oid = match std::str::from_utf8(&entry[12..separator]) {
+    Ok(oid) if !oid.is_empty() => oid,
+    _ => return Err(StarterpackError::GitOutputInvalid("ls-tree")),
+  };
+  Ok(Some((oid, &entry[separator + 1..])))
+}
+
+fn parse_definition(name: &str, bytes: &[u8]) -> Result<PackDefinition, StarterpackError> {
+  let text = std::str::from_utf8(bytes).map_err(StarterpackError::PackDefinitionEncoding)?;
+  let definition: PackDefinition =
+    toml::from_str(text).map_err(StarterpackError::PackDefinitionInvalid)?;
+  if definition.variables.contains_key("") {
+    return Err(StarterpackError::PackDefinitionEmptyVariable(
+      name.to_owned(),
+    ));
+  }
+  if definition
+    .commands_add
+    .iter()
+    .chain(&definition.commands_update)
+    .any(|command| command.first().is_none_or(String::is_empty))
+  {
+    return Err(StarterpackError::PackDefinitionEmptyCommand(
+      name.to_owned(),
+    ));
+  }
+  Ok(definition)
+}
+
 impl Repository {
   /// Lists top-level packs with a regular `pack.toml` at the current `HEAD`.
   pub fn list_packs(&self) -> Result<Vec<(PackId, Option<String>)>, StarterpackError> {
@@ -34,17 +70,10 @@ impl Repository {
 
     let mut packs = Vec::new();
     for entry in entries.split(|byte| *byte == 0) {
-      if !entry.starts_with(b"100644 blob ") && !entry.starts_with(b"100755 blob ") {
+      let Some((oid, path)) = parse_tree_entry(entry)? else {
         continue;
-      }
-      let Some(separator) = entry.iter().position(|byte| *byte == b'\t') else {
-        return Err(StarterpackError::GitOutputInvalid("ls-tree"));
       };
-      let oid = match std::str::from_utf8(&entry[12..separator]) {
-        Ok(oid) if !oid.is_empty() => oid,
-        _ => return Err(StarterpackError::GitOutputInvalid("ls-tree")),
-      };
-      let Some(name) = entry[separator + 1..].strip_suffix(b"/pack.toml") else {
+      let Some(name) = path.strip_suffix(b"/pack.toml") else {
         continue;
       };
       if name.contains(&b'/') {
@@ -57,14 +86,7 @@ impl Repository {
         continue;
       };
       let bytes = self.read_blob(oid)?;
-      let text = match std::str::from_utf8(&bytes) {
-        Ok(text) => text,
-        Err(source) => return Err(StarterpackError::PackDefinitionEncoding(source)),
-      };
-      let definition: PackDefinition = match toml::from_str(text) {
-        Ok(definition) => definition,
-        Err(source) => return Err(StarterpackError::PackDefinitionInvalid(source)),
-      };
+      let definition = parse_definition(name, &bytes)?;
       packs.push((id, definition.description));
     }
     packs.sort_by(|left, right| left.0.name().cmp(right.0.name()));
@@ -99,27 +121,17 @@ impl Repository {
     };
 
     let mut files = Vec::new();
-    let mut has_definition = false;
+    let mut definition_oid = None;
     for entry in entries.split(|byte| *byte == 0) {
-      if entry.is_empty() {
+      let Some((oid, path)) = parse_tree_entry(entry)? else {
         continue;
-      }
-      if !entry.starts_with(b"100644 blob ") && !entry.starts_with(b"100755 blob ") {
-        continue;
-      }
-      let Some(separator) = entry.iter().position(|byte| *byte == b'\t') else {
-        return Err(StarterpackError::GitOutputInvalid("ls-tree"));
       };
-      let oid = match std::str::from_utf8(&entry[12..separator]) {
-        Ok(oid) if !oid.is_empty() => oid,
-        _ => return Err(StarterpackError::GitOutputInvalid("ls-tree")),
-      };
-      let path = match std::str::from_utf8(&entry[separator + 1..]) {
+      let path = match std::str::from_utf8(path) {
         Ok(path) => path,
         Err(source) => return Err(StarterpackError::PackPathInvalid(source)),
       };
       if path == "pack.toml" {
-        has_definition = true;
+        definition_oid = Some(oid);
       } else if path != "starterpack.toml" && path != ".git" && !path.starts_with(".git/") {
         files.push(RepositoryFile {
           path: path.to_owned(),
@@ -128,42 +140,13 @@ impl Repository {
         });
       }
     }
-    if !has_definition {
+    let Some(definition_oid) = definition_oid else {
       return Err(StarterpackError::PackDefinitionMissing(name.to_owned()));
-    }
+    };
     files.sort_by(|left, right| left.path.cmp(&right.path));
 
-    let mut command = Command::new("git");
-    command
-      .arg("-C")
-      .arg(&self.path)
-      .arg("cat-file")
-      .arg("blob")
-      .arg(format!("{sha}:{name}/pack.toml"));
-    let bytes = Self::run_git("cat-file", &mut command)?;
-    let text = match std::str::from_utf8(&bytes) {
-      Ok(text) => text,
-      Err(source) => return Err(StarterpackError::PackDefinitionEncoding(source)),
-    };
-    let definition: PackDefinition = match toml::from_str(text) {
-      Ok(definition) => definition,
-      Err(source) => return Err(StarterpackError::PackDefinitionInvalid(source)),
-    };
-    if definition.variables.contains_key("") {
-      return Err(StarterpackError::PackDefinitionEmptyVariable(
-        name.to_owned(),
-      ));
-    }
-    if definition
-      .commands_add
-      .iter()
-      .chain(&definition.commands_update)
-      .any(|command| command.first().is_none_or(String::is_empty))
-    {
-      return Err(StarterpackError::PackDefinitionEmptyCommand(
-        name.to_owned(),
-      ));
-    }
+    let bytes = self.read_blob(definition_oid)?;
+    let definition = parse_definition(name, &bytes)?;
 
     Ok(RepositoryPack {
       sha,
@@ -182,5 +165,42 @@ impl Repository {
       .arg("blob")
       .arg(oid);
     Self::run_git("cat-file", &mut command)
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::{parse_definition, parse_tree_entry};
+  use crate::errors::StarterpackError;
+
+  #[test]
+  fn parses_regular_git_files() {
+    let (oid, path) = parse_tree_entry(b"100755 blob abc123\tbin/tool")
+      .expect("valid tree entry can be parsed")
+      .expect("regular file is included");
+    assert_eq!(oid, "abc123");
+    assert_eq!(path, b"bin/tool");
+    assert!(
+      parse_tree_entry(b"120000 blob abc123\tlink")
+        .expect("symlink entry can be parsed")
+        .is_none()
+    );
+    assert!(matches!(
+      parse_tree_entry(b"100644 blob \tfile"),
+      Err(StarterpackError::GitOutputInvalid("ls-tree"))
+    ));
+  }
+
+  #[test]
+  fn rejects_definitions_that_cannot_be_added() {
+    assert!(matches!(
+      parse_definition("demo", b"commands_add = [[]]"),
+      Err(StarterpackError::PackDefinitionEmptyCommand(name)) if name == "demo"
+    ));
+    assert!(matches!(
+      parse_definition("demo", b"[variables]\n'' = 'empty'"),
+      Err(StarterpackError::PackDefinitionEmptyVariable(name)) if name == "demo"
+    ));
+    assert!(parse_definition("demo", b"description = 'Ready'").is_ok());
   }
 }
