@@ -3,7 +3,7 @@ name = "starterpack"
 description = "A CLI for applying and updating reusable project templates and code snippets."
 keywords = ["starterpack", "scaffolding", "templates", "snippets", "cli"]
 categories = ["command-line-utilities", "development-tools"]
-version = "0.1.0"
+version = "0.9.0"
 edition = "2024"
 
 authors = ["Arnaud 'red' Rouyer"]
