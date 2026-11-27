@@ -2,8 +2,16 @@
 
 GitHub-backed packs added and updated with explicit provenance.
 
+## Install (macOS)
+
 ```bash
-bun install
+brew tap joshleaves/tap
+brew install starterpack
+```
+
+## Usage
+
+```bash
 starterpack add @owner/pack NAME=value
 starterpack update
 starterpack update @owner/pack
@@ -30,5 +38,4 @@ starterpack -vv update
   print pack addresses and available descriptions from that owner's repository.
 - `-v` shows progress; `-vv` also shows Git commands; `-vvv` and above show file writes.
 
-Docs: `docs/v0-contract.md` (spec), `docs/authoring.md` (pack authoring).
 Tests: `cargo test`. Lint: `cargo clippy --all-targets --all-features -- -D warnings`.

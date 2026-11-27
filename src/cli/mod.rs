@@ -12,7 +12,7 @@ use update::Update;
 
 // CLI entry point
 #[derive(Cli)]
-#[usage(bin = "starterpack", version = "0.1.0", completion)]
+#[usage(bin = "starterpack", version, completion)]
 pub struct StarterPackCli {
   /// Show more detail (-vv for Git commands, -vvv for files)
   #[usage(short = 'v', long, count, global)]
