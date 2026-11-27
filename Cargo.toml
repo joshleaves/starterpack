@@ -1,0 +1,56 @@
+[package]
+name = "starterpack"
+description = "A CLI for applying and updating reusable project templates and code snippets."
+keywords = ["starterpack", "scaffolding", "templates", "snippets", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+version = "0.1.0"
+edition = "2024"
+
+authors = ["Arnaud 'red' Rouyer"]
+readme = "README.md"
+license = "MIT"
+repository = "https://github.com/joshleaves/starterpack"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+# TODO: Clean me in a future refactor
+# too_many_lines = "allow"
+# too_many_arguments = "deny"
+# excessive_nesting = "deny"
+
+# Pedantic lints
+pedantic = { level = "deny", priority = -1 }
+# map_unwrap_or = "allow"
+# missing_const_for_fn = "allow"
+# missing_errors_doc = "allow"
+# must_use_candidate = "allow"
+# needless_raw_string_hashes = "allow"
+# redundant_closure_for_method_calls = "allow"
+# similar_names = "allow"
+# unreadable_literal = "allow"
+
+# Nursery lints
+nursery = { level = "deny", priority = -1 }
+# option_if_let_else = "allow"
+# redundant_pub_crate = "allow"
+
+# Cargo lints
+cargo = { level = "deny", priority = -1 }
+# doc_markdown = "allow"
+# multiple_crate_versions = "allow"
+
+[[bin]]
+name = "starterpack"
+path = "src/main.rs"
+
+[dependencies]
+indexmap = { version = "2.14.2", features = ["serde"] }
+rustyline = "19"
+serde = { version = "1.0.229", features = ["derive"] }
+tempfile = "3"
+thiserror = "2.0.21"
+toml = { version = "1.2.3", features = ["preserve_order"] }
+usage-rs = { version = "7", features = ["completions"] }
+
+[dev-dependencies]
+usage-rs = { version = "7", features = ["test"] }
