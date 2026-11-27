@@ -1,0 +1,6 @@
+[packs."@joshleaves/rust-github-actions-bin"]
+sha = "5e43f3689378a35e95a8733f941a23107f7d511b"
+update = true
+
+[packs."@joshleaves/rust-github-actions-bin".variables]
+BINARY = "starterpack"
